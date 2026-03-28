@@ -1,0 +1,52 @@
+---
+# ==========================================
+# PLAY 1: Patch Synology NAS
+# ==========================================
+- name: Update and Patch Synology NAS
+  hosts: myservers  # Your Synology group in hosts.ini
+  become: yes
+  gather_facts: no 
+  
+  tasks:
+    - name: Upgrade all Synology Apps (Packages)
+      ansible.builtin.command: /usr/syno/bin/synopkg upgradeall
+      register: pkg_update
+      changed_when: "'0 package(s) are updated' not in pkg_update.stdout"
+
+    - name: Check for DSM Core OS updates
+      ansible.builtin.command: /usr/syno/sbin/synoupgrade --check
+      register: dsm_check
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Show Synology Update Summary
+      ansible.builtin.debug:
+        msg: 
+          - "=== SYNOLOGY APP STATUS ==="
+          - "{{ pkg_update.stdout | default('No apps needed updating.') }}"
+          - "=== SYNOLOGY CORE OS STATUS ==="
+          - "{{ dsm_check.stdout | default('No OS update information available.') }}"
+
+# ==========================================
+# PLAY 2: Patch Linux OS and Pi-hole
+# ==========================================
+- name: Update Linux OS and Pi-hole
+  hosts: pihole  # Your Pi-hole group in hosts.ini
+  become: yes
+  
+  tasks:
+    - name: Update apt cache and upgrade OS packages
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+        autoremove: yes
+        autoclean: yes
+
+    - name: Update Pi-hole application
+      ansible.builtin.command: pihole -up
+      register: pihole_update
+      changed_when: "'Everything is up to date!' not in pihole_update.stdout"
+
+    - name: Show Pi-hole update results
+      ansible.builtin.debug:
+        msg: "{{ pihole_update.stdout_lines }}"

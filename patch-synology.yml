@@ -1,0 +1,25 @@
+---
+- name: Update and Patch Synology NAS
+  hosts: myservers
+  become: yes
+  gather_facts: no 
+  
+  tasks:
+    - name: 1. Upgrade all Synology Apps (Packages)
+      ansible.builtin.command: /usr/syno/bin/synopkg upgradeall
+      register: pkg_update
+      changed_when: "'0 package(s) are updated' not in pkg_update.stdout"
+
+    - name: 2. Check for DSM Core OS updates
+      ansible.builtin.command: /usr/syno/sbin/synoupgrade --check
+      register: dsm_check
+      changed_when: false
+      ignore_errors: yes
+
+    - name: 3. Show Update Summary
+      ansible.builtin.debug:
+        msg: 
+          - "=== APP UPDATE STATUS ==="
+          - "{{ pkg_update.stdout | default('No apps needed updating.') }}"
+          - "=== CORE OS STATUS ==="
+          - "{{ dsm_check.stdout | default('No OS update information available.') }}"
